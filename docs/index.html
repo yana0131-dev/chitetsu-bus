@@ -172,11 +172,12 @@ const PRESETS = [
 // ---- 電車からの乗り継ぎ：出発駅の一覧 ----
 // margin は富山駅で電車を降りてからバス乗り場までにみておく時間（分）
 const STATIONS = [
-  { group: "あいの風とやま鉄道（金沢方面から）", margin: 7,
+// JR は北陸新幹線だけを使う。yahoo の shin=新幹線、ex=有料特急（0 で使わない）
+  { group: "あいの風とやま鉄道（金沢方面から）", margin: 7, yahoo: { shin: "0", ex: "0" },
     list: ["金沢", "東金沢", "森本", "津幡", "倶利伽羅", "石動", "福岡", "西高岡", "高岡やぶなみ", "高岡", "越中大門", "小杉", "呉羽"] },
-  { group: "あいの風とやま鉄道（泊方面から）", margin: 7,
+  { group: "あいの風とやま鉄道（泊方面から）", margin: 7, yahoo: { shin: "0", ex: "0" },
     list: ["泊", "入善", "西入善", "生地", "黒部", "魚津", "東滑川", "滑川", "水橋", "東富山", "新富山口"] },
-  { group: "北陸新幹線", margin: 10,
+  { group: "JR 北陸新幹線", margin: 10, yahoo: { shin: "1", ex: "0" },
     list: ["福井", "金沢", "新高岡", "東京", "上野", "大宮", "長野"] },
 ];
 const stationKey = (g, s) => `${g}|${s}`;
@@ -335,6 +336,7 @@ function renderConn(res, nextIdx) {
   const yahoo = "https://transit.yahoo.co.jp/search/result?" + new URLSearchParams({
     from: st, to: "富山", y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()),
     hh, m1: mm[0], m2: mm[1], type: "4",            // type=4: 到着時刻で検索
+    ...(grp.yahoo || {}),
   });
   const gmap = "https://www.google.com/maps/dir/?" + new URLSearchParams({
     api: "1", origin: `${st}駅`, destination: `${bus.toName} 富山県`, travelmode: "transit",
