@@ -325,9 +325,15 @@ function renderConn(res, nextIdx) {
   const sel = $("station").value;
   const [g, st] = sel ? sel.split("|") : [null, null];
   const grp = STATIONS.find(x => x.group === g);
-  const bus = res.find(x => x.dep === state.selDep) || res[nextIdx >= 0 ? nextIdx : 0];
+  const isToday = ymd(state.date) === ymd(today());
+  // 今日のバスがもう無いときは、勝手に「今日の始発」にしない（過去の時刻で検索してしまうため）
+  const bus = res.find(x => x.dep === state.selDep) || (nextIdx >= 0 ? res[nextIdx] : (isToday ? null : res[0]));
   const note = $("connNote"), btns = $("connBtns");
   if (!grp || !st) { note.textContent = "出発駅を選ぶと、富山駅でバスに乗り継げる電車を調べられます。"; btns.innerHTML = ""; return; }
+  if (!bus && isToday && res.length) {
+    note.innerHTML = "今日のバスは終わっています。上の「明日」を押すと、明日のバスに乗り継ぐ電車を調べられます。";
+    btns.innerHTML = ""; return;
+  }
   if (!bus) { note.textContent = "乗り継ぐバスがありません。ルートや日付を確認してください。"; btns.innerHTML = ""; return; }
 
   const arrBy = bus.dep - grp.margin;                 // 富山駅にこの時刻までに着けばよい
@@ -345,6 +351,7 @@ function renderConn(res, nextIdx) {
   note.innerHTML =
     `乗り継ぐバス：<b>${hm(bus.dep)}発 ${esc(bus.fromName)} → ${esc(bus.toName)}</b>${state.selDep == null ? "（次のバス。一覧をタップすると変えられます）" : ""}<br>` +
     `富山駅に <b>${hh}:${mm}</b> までに着く電車を探します（乗り換えに${grp.margin}分みています）` +
+    (grp.yahoo && grp.yahoo.shin === "1" ? `<br>※ この時刻までに着く新幹線がないと、在来線だけの経路が出ます。そのときは一覧で遅いバスを選んでください` : "") +
     (fromToyama ? "" : `<br><span style="color:var(--accent)">乗るバス停が富山駅ではないため、時刻は目安です</span>`);
   btns.innerHTML =
     `<a href="${yahoo}" target="_blank" rel="noopener">${esc(st)}駅 → 富山駅 ${hh}:${mm}着までの電車（Yahoo!乗換案内）</a>` +
