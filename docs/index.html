@@ -11,7 +11,11 @@
   :root {
     --green: #0b5f3a; --green-2: #e6f2ec; --ink: #1d2320; --sub: #66716b;
     --line: #dde3df; --bg: #f5f7f6; --card: #fff; --accent: #d9480f;
+    --blue: #1c6dd0; --blue-2: #e7f0fc; --orange: #e8590c; --orange-2: #fff1e6;
+    --yahoo: #c4002b; --yahoo-2: #fdecef; --gmap: #1a73e8; --gmap-2: #e8f0fe;
+    --dir: var(--blue); --dir-2: var(--blue-2);
   }
+  .conn.out { --dir: var(--orange); --dir-2: var(--orange-2); }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
@@ -108,6 +112,54 @@
   .connres { color: var(--ink); font-size: 14px; }
   ul.list li.sel { outline: 2px solid var(--green); outline-offset: -2px; }
   ul.list li[data-i] { cursor: pointer; }
+  /* ---- 見た目の強化 ---- */
+  header { background: linear-gradient(120deg, #0b5f3a, #128a55 60%, #1c6dd0); }
+  .conn { border-left: 6px solid var(--dir); }
+  .connhead { color: var(--dir); font-size: 16px; }
+  .seg.dir button { padding: 12px 6px; font-size: 16px; }
+  .seg.dir { border-color: var(--line); }
+  #dirIn.on { background: var(--blue); color: #fff; }
+  #dirOut.on { background: var(--orange); color: #fff; }
+  #dirIn { color: var(--blue); } #dirOut { color: var(--orange); }
+  .seg.when { border-color: var(--dir); }
+  .seg.when button { color: var(--dir); padding: 12px; font-size: 16px; }
+  .seg.when button.on { background: var(--dir); color: #fff; }
+  .step { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .step .no { width: 24px; height: 24px; border-radius: 50%; background: var(--dir); color: #fff; display: grid; place-items: center; font-size: 13px; }
+  .big-select { font-size: 18px; padding: 12px; border: 2px solid var(--dir); border-radius: 12px; }
+  .tflabel { font-size: 14px; font-weight: 700; margin: 10px 0 6px; }
+  .tf { background: var(--dir-2); border: 2px solid var(--dir); border-radius: 14px; padding: 10px; }
+  .tf .row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tf select {
+    font-size: 30px; font-weight: 700; padding: 8px 10px; min-width: 96px; text-align: center; text-align-last: center;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-variant-numeric: tabular-nums;
+    -webkit-appearance: none; appearance: none;
+  }
+  .tf .colon { font-size: 30px; font-weight: 700; color: var(--dir); }
+  .tf .unit { font-size: 15px; color: var(--sub); margin-right: 4px; }
+  .tf .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .tf .quick button { font-size: 14px; padding: 9px 0; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .tf .quick button.x { color: var(--accent); }
+  .tf.empty select { color: #9aa49f; }
+  .arrrow { margin-top: 16px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .connbtns a.y { background: var(--yahoo-2); color: var(--yahoo); border-color: #f5b5c2; }
+  .connbtns a.g { background: var(--gmap-2); color: var(--gmap); border-color: #b9d1f7; }
+  .connbtns a { font-size: 15px; padding: 13px 10px; }
+  .connbtns a::before { margin-right: 6px; }
+  .connbtns a.y::before { content: "🚄"; }
+  .connbtns a.g::before { content: "🗺️"; }
+  .next { background: linear-gradient(135deg, #0b5f3a, #15925a); box-shadow: 0 6px 16px rgba(11,95,58,.25); }
+  .next.in { background: linear-gradient(135deg, #154e9c, #1c6dd0); box-shadow: 0 6px 16px rgba(28,109,208,.3); }
+  .next.out { background: linear-gradient(135deg, #c2410c, #e8590c); box-shadow: 0 6px 16px rgba(232,89,12,.3); }
+  .next.none { background: #8a948f; box-shadow: none; }
+  .fav { padding: 10px 16px; font-size: 15px; border-width: 2px; }
+  .fav[data-c="0"] { border-color: #1c6dd0; color: #1c6dd0; } .fav[data-c="0"].on { background: #1c6dd0; color: #fff; }
+  .fav[data-c="1"] { border-color: #e8590c; color: #e8590c; } .fav[data-c="1"].on { background: #e8590c; color: #fff; }
+  .fav[data-c="2"] { border-color: #7b3fbf; color: #7b3fbf; } .fav[data-c="2"].on { background: #7b3fbf; color: #fff; }
+  .fav[data-c="3"] { border-color: #0f8f7e; color: #0f8f7e; } .fav[data-c="3"].on { background: #0f8f7e; color: #fff; }
+  .dates button { padding: 11px 16px; font-size: 16px; }
+  ul.list li.nextrow { background: #fff4e6; border-left: 5px solid var(--orange); }
+  .dep { font-size: 22px; }
   footer { font-size: 11px; color: var(--sub); text-align: center; margin-top: 20px; line-height: 1.6; }
 </style>
 </head>
@@ -123,18 +175,24 @@
       <button id="dirIn">電車 → バス<small>富山駅に着いて帰る</small></button>
       <button id="dirOut">バス → 電車<small>富山駅から出かける</small></button>
     </div>
-    <label class="f" style="margin-top:10px"><span id="stLabel">出発駅</span>
-      <select id="station"></select>
-    </label>
+    <div class="step"><span class="no">1</span><span id="stLabel">出発駅</span>を選ぶ</div>
+    <select id="station" class="big-select"></select>
     <div id="connBody">
-    <div class="seg">
+    <div class="step"><span class="no">2</span>いつ？</div>
+    <div class="seg when">
       <button id="cmNow">今すぐ</button>
       <button id="cmLater">時刻を指定</button>
     </div>
-    <label class="f" id="laterRow"><span id="laterLabel">時刻</span><input type="time" id="connTime"></label>
+    <div id="laterRow">
+      <div class="tflabel" id="laterLabel">時刻</div>
+      <div class="tf" id="connTime"></div>
+    </div>
     <div class="connnote" id="connNote1"></div>
     <div class="connbtns" id="connBtns1"></div>
-    <label class="f arrrow"><span id="tLabel">富山駅着</span><input type="time" id="trainT"></label>
+    <div class="arrrow">
+      <div class="step"><span class="no">3</span><span id="tLabel">富山駅着</span>の時刻を入れる</div>
+      <div class="tf" id="trainT"></div>
+    </div>
     <div class="connnote" id="tHelp"></div>
     <div class="connnote" id="connNote"></div>
     <div class="connbtns" id="connBtns"></div>
@@ -337,7 +395,7 @@ function render() {
   } else {
     const x = res[nextIdx];
     const sub = `<div class="sub">${esc(x.fromName)} → ${esc(x.toName)} ${hm(x.arr)}着（${x.arr - x.dep}分）<br>${esc(routeLabel(x.route))}　${esc(x.head)}行</div>`;
-    nx.className = "next";
+    nx.className = "next" + (byIn ? " in" : byOut ? " out" : "");
     if (byIn) {
       nx.innerHTML = `<div class="lbl">🚃 ${esc(conn.st)}発の電車 → 富山駅 ${hm(conn.t)} 着から乗り継げるバス</div>
         <div class="big">${hm(x.dep)}<small>発</small>　<small>乗り換え時間 ${x.dep - conn.t}分</small></div>${sub}`;
@@ -409,17 +467,18 @@ function yahooUrl(from, to, grp, d, min, type) {
     ...(grp.yahoo || {}),
   });
 }
-const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
+const link = (href, text) => `<a class="${href.includes("google.com") ? "g" : "y"}" href="${href}" target="_blank" rel="noopener">${esc(text)}</a>`;
 
 function renderConn(conn, ctx) {
   const { grp, st } = connStation();
   const out = state.connDir === "out";
+  document.querySelector(".conn").classList.toggle("out", out);
   $("dirIn").classList.toggle("on", !out);
   $("dirOut").classList.toggle("on", out);
-  $("stLabel").textContent = out ? "行き先駅" : "出発駅";
+  $("stLabel").textContent = out ? "行き先の駅" : "電車に乗る駅";
   $("cmNow").textContent = out ? "今から出かける" : "今すぐ出発";
   $("laterLabel").textContent = out ? "バスに乗る時刻" : "電車の出発時刻";
-  $("tLabel").textContent = out ? "富山駅発" : "富山駅着";
+  $("tLabel").textContent = out ? "乗りたい電車の富山駅発" : "電車の富山駅着";
   $("tHelp").textContent = out
     ? "乗りたい電車の「富山駅を出る時刻」を入れると、それに間に合うバスだけを下に表示します。"
     : "乗換案内で出た「富山駅に着く時刻」を入れると、その時刻から乗れるバスだけを下に表示します。";
@@ -492,8 +551,8 @@ function allFavs() {
 
 function renderFavs() {
   const favs = allFavs();
-  $("favs").innerHTML = favs.map(f =>
-    `<button class="fav ${f.key === state.favKey ? "on" : ""}" data-key="${f.key}">${esc(f.label)}</button>`).join("")
+  $("favs").innerHTML = favs.map((f, i) =>
+    `<button class="fav ${f.key === state.favKey ? "on" : ""}" data-key="${f.key}" data-c="${i % 4}">${esc(f.label)}</button>`).join("")
     + `<button class="fav add" id="addFav">＋ 今のルートを登録</button>`;
   const cur = favs.find(f => f.key === state.favKey && f.user);
   $("delWrap").innerHTML = cur ? `<button id="delFav">「${esc(cur.label)}」を登録から外す</button>` : "";
@@ -605,7 +664,37 @@ function toLater() {
 
 function alertMsg(t) { $("delWrap").innerHTML = `<span style="color:var(--accent)">${esc(t)}</span>`; }
 
+// ---- 大きな時刻入力（時・分を選ぶ。iPhone ではドラム式で選べる）----
+// el.value で "HH:MM"（未入力は ""）を読み書きでき、変わると input イベントを出す
+function makeTimeField(el) {
+  const hours = `<option value="">--</option>` + Array.from({ length: 24 }, (_, h) => `<option value="${pad(h)}">${h}</option>`).join("");
+  const mins = `<option value="">--</option>` + Array.from({ length: 60 }, (_, m) => `<option value="${pad(m)}">${pad(m)}</option>`).join("");
+  el.innerHTML = `<div class="row"><select class="h" aria-label="時">${hours}</select><span class="unit">時</span>
+    <select class="m" aria-label="分">${mins}</select><span class="unit">分</span></div>
+    <div class="quick"><button data-d="-10">−10分</button><button data-d="10">＋10分</button><button data-now="1">今</button><button class="x">クリア</button></div>`;
+  const h = el.querySelector(".h"), m = el.querySelector(".m");
+  const fire = () => { el.classList.toggle("empty", !h.value); el.dispatchEvent(new Event("input")); };
+  const set = min => { min = ((min % 1440) + 1440) % 1440; h.value = pad(Math.floor(min / 60)); m.value = pad(min % 60); };
+  Object.defineProperty(el, "value", {
+    get: () => h.value ? `${h.value}:${m.value || "00"}` : "",
+    set: v => { const t = toMin(v); if (t == null) { h.value = ""; m.value = ""; } else set(t); el.classList.toggle("empty", !h.value); },
+  });
+  h.addEventListener("change", () => { if (h.value && !m.value) m.value = "00"; if (!h.value) m.value = ""; fire(); });
+  m.addEventListener("change", () => { if (m.value && !h.value) h.value = pad(new Date().getHours()); fire(); });
+  el.querySelector(".quick").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.preventDefault();
+    if (b.classList.contains("x")) { h.value = ""; m.value = ""; }
+    else if (b.dataset.now) { const n = new Date(); set(n.getHours() * 60 + n.getMinutes()); }
+    else { const cur = toMin(el.value); const n = new Date(); set((cur ?? n.getHours() * 60 + n.getMinutes()) + +b.dataset.d); }
+    fire();
+  });
+  el.classList.add("empty");
+}
+
 async function init() {
+  makeTimeField($("connTime"));
+  makeTimeField($("trainT"));
   bind();
   state.date = today();
   userFavs = store.get("favs", []);
