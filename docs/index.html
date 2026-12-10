@@ -95,6 +95,13 @@
     display: block; text-align: center; text-decoration: none; padding: 11px 10px; border-radius: 10px;
     background: var(--green-2); color: var(--green); font-weight: 600; font-size: 14px; border: 1px solid #b9d9c8;
   }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 10px; border: 1px solid var(--green); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; color: var(--green); padding: 9px; font-size: 14px; cursor: pointer; }
+  .seg button.on { background: var(--green); color: #fff; font-weight: 600; }
+  #laterRow { margin-top: 8px; }
+  #laterRow.hide { display: none; }
+  .arrrow { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .connres { color: var(--ink); font-size: 14px; }
   ul.list li.sel { outline: 2px solid var(--green); outline-offset: -2px; }
   ul.list li[data-i] { cursor: pointer; }
   footer { font-size: 11px; color: var(--sub); text-align: center; margin-top: 20px; line-height: 1.6; }
@@ -116,7 +123,7 @@
           <div class="hit" id="fromHit"></div>
         </div>
         <div>
-          <label class="f">降りる<input type="text" id="to" list="stoplist" placeholder="例：八尾（｜で複数指定）" autocomplete="off"></label>
+          <label class="f">降りる<input type="text" id="to" list="stoplist" placeholder="例：八尾（|で複数指定）" autocomplete="off"></label>
           <div class="hit" id="toHit"></div>
         </div>
       </div>
@@ -141,6 +148,15 @@
     <label class="f">出発駅
       <select id="station"></select>
     </label>
+    <div class="seg">
+      <button id="cmNow">今すぐ出発</button>
+      <button id="cmLater">時刻を指定</button>
+    </div>
+    <label class="f" id="laterRow">出発時刻<input type="time" id="connTime"></label>
+    <div class="connnote" id="connNote1"></div>
+    <div class="connbtns" id="connBtns1"></div>
+    <label class="f arrrow">富山駅着<input type="time" id="trainArr"></label>
+    <div class="connnote">乗換案内で出た「富山駅に着く時刻」を入れると、乗れるバスを一覧に枠で示します。一覧のバスをタップして選ぶこともできます。</div>
     <div class="connnote" id="connNote"></div>
     <div class="connbtns" id="connBtns"></div>
   </div>
@@ -166,7 +182,7 @@ const PRESETS = [
   { label: "八尾線 富山駅→八尾", from: "富山駅前", to: "八尾", route: "八尾" },
   { label: "八尾線 八尾→富山駅", from: "八尾", to: "富山駅前", route: "八尾" },
   { label: "新布瀬→富山駅", from: "新布瀬", to: "富山駅前", route: "" },
-  { label: "富山駅→西野番・大場", from: "富山駅前", to: "西野番|大場", route: "" },
+  { label: "富山駅→西の番・大場", from: "富山駅前", to: "西の番|大場", route: "" },
 ];
 
 // ---- 電車からの乗り継ぎ：出発駅の一覧 ----
@@ -308,53 +324,93 @@ function render() {
   const rows = res.map((x, i) => ({ x, i })).filter(({ x }) => showPast || !isToday || x.dep >= nowMin);
   $("count").textContent = res.length ? `${res.length}便${isToday && !showPast && nextIdx > 0 ? `（残り${res.length - nextIdx}便）` : ""}` : "";
   if (state.selDep != null && !res.some(x => x.dep === state.selDep)) state.selDep = null;
+  const conn = connBus(res);
+  const selDep = conn.bus ? conn.bus.dep : null;
   ul.innerHTML = rows.length ? rows.map(({ x, i }) => `
-    <li data-i="${i}" data-dep="${x.dep}" class="${isToday && x.dep < nowMin ? "past" : ""} ${i === nextIdx ? "nextrow" : ""} ${x.dep === state.selDep ? "sel" : ""}">
+    <li data-i="${i}" data-dep="${x.dep}" class="${isToday && x.dep < nowMin ? "past" : ""} ${i === nextIdx ? "nextrow" : ""} ${x.dep === selDep ? "sel" : ""}">
       <div class="dep">${hm(x.dep)}</div>
       <div class="info"><b>${esc(x.head)}行</b><br>${esc(routeLabel(x.route))}<br>${esc(x.fromName)} → ${esc(x.toName)}</div>
       <div class="arr">${hm(x.arr)}<span>着・${x.arr - x.dep}分</span></div>
     </li>`).join("") : `<li class="empty" style="display:block">${state.from && state.to ? "該当する便がありません" : "ルートを選んでください"}</li>`;
 
-  renderConn(res, nextIdx);
+  renderConn(conn);
   renderFavs();
   store.set("last", { from: state.from, to: state.to, route: state.route, favKey: state.favKey });
 }
 
-// 乗り継ぎ：選んだバス（未選択なら次のバス）に間に合う電車を乗換案内で探すリンクを作る
-function renderConn(res, nextIdx) {
+// ---- 乗り継ぎ ----
+// connMode: "now"=今すぐ出発 / "later"=時刻を指定
+function connStation() {
   const sel = $("station").value;
   const [g, st] = sel ? sel.split("|") : [null, null];
-  const grp = STATIONS.find(x => x.group === g);
-  const isToday = ymd(state.date) === ymd(today());
-  // 今日のバスがもう無いときは、勝手に「今日の始発」にしない（過去の時刻で検索してしまうため）
-  const bus = res.find(x => x.dep === state.selDep) || (nextIdx >= 0 ? res[nextIdx] : (isToday ? null : res[0]));
-  const note = $("connNote"), btns = $("connBtns");
-  if (!grp || !st) { note.textContent = "出発駅を選ぶと、富山駅でバスに乗り継げる電車を調べられます。"; btns.innerHTML = ""; return; }
-  if (!bus && isToday && res.length) {
-    note.innerHTML = "今日のバスは終わっています。上の「明日」を押すと、明日のバスに乗り継ぐ電車を調べられます。";
-    btns.innerHTML = ""; return;
-  }
-  if (!bus) { note.textContent = "乗り継ぐバスがありません。ルートや日付を確認してください。"; btns.innerHTML = ""; return; }
+  return { grp: STATIONS.find(x => x.group === g), st };
+}
+const toMin = v => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ""); return m ? +m[1] * 60 + +m[2] : null; };
 
-  const arrBy = bus.dep - grp.margin;                 // 富山駅にこの時刻までに着けばよい
-  const d = state.date;
-  const hh = pad(Math.floor(arrBy / 60) % 24), mm = pad(arrBy % 60);
-  const yahoo = "https://transit.yahoo.co.jp/search/result?" + new URLSearchParams({
+// 乗り継ぐバスを決める：一覧でタップしたバス ＞ 富山駅着の時刻から計算したバス
+function connBus(res) {
+  const { grp } = connStation();
+  if (state.selDep != null) return { bus: res.find(x => x.dep === state.selDep), how: "tap" };
+  const arr = toMin($("trainArr").value);
+  if (grp && arr != null) {
+    const bus = res.find(x => x.dep >= arr + grp.margin);
+    return { bus, how: "arr", arr, none: !bus };
+  }
+  return { bus: null };
+}
+
+function yahooUrl(st, grp, d, min, type) {
+  const hh = pad(Math.floor(min / 60) % 24), mm = pad(min % 60);
+  return "https://transit.yahoo.co.jp/search/result?" + new URLSearchParams({
     from: st, to: "富山", y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()),
-    hh, m1: mm[0], m2: mm[1], type: "4",            // type=4: 到着時刻で検索
+    hh, m1: mm[0], m2: mm[1], type,                  // type=1: 出発時刻 / type=4: 到着時刻
     ...(grp.yahoo || {}),
   });
+}
+
+function renderConn(conn) {
+  const { grp, st } = connStation();
+  $("cmNow").classList.toggle("on", state.connMode === "now");
+  $("cmLater").classList.toggle("on", state.connMode === "later");
+  $("laterRow").classList.toggle("hide", state.connMode !== "later");
+  const n1 = $("connNote1"), b1 = $("connBtns1"), note = $("connNote"), btns = $("connBtns");
+  if (!grp || !st) {
+    n1.textContent = "出発駅を選ぶと、富山駅でバスに乗り継げる電車を調べられます。";
+    b1.innerHTML = note.innerHTML = btns.innerHTML = ""; return;
+  }
+
+  // ① 出発駅を出る電車を調べる
+  const now = new Date();
+  let d, t;
+  if (state.connMode === "now") { d = now; t = now.getHours() * 60 + now.getMinutes(); }
+  else { d = state.date; t = toMin($("connTime").value); }
+  if (t == null) {
+    n1.textContent = "出発時刻を入れてください（日付は上で選んだ日になります）";
+    b1.innerHTML = "";
+  } else {
+    const label = state.connMode === "now" ? "今から" : `${d.getMonth() + 1}/${d.getDate()} ${hm(t)} 以降に`;
+    n1.textContent = state.connMode === "now" ? "" : `${d.getMonth() + 1}月${d.getDate()}日 ${hm(t)} 以降に${st}駅を出る電車を調べます`;
+    b1.innerHTML = `<a href="${yahooUrl(st, grp, d, t, "1")}" target="_blank" rel="noopener">${esc(st)}駅を${label}出る電車 → 富山駅（Yahoo!乗換案内）</a>`;
+  }
+
+  // ② 乗れるバス
+  const bus = conn.bus;
+  if (conn.none) {
+    note.innerHTML = `<span style="color:var(--accent)">富山駅 ${hm(conn.arr)} 着からでは、この日に乗れるバスがありません</span>`;
+    btns.innerHTML = ""; return;
+  }
+  if (!bus) { note.innerHTML = ""; btns.innerHTML = ""; return; }
+  const fromToyama = /富山駅/.test(bus.fromName);
+  const arrBy = bus.dep - grp.margin;
+  note.innerHTML =
+    `<span class="connres">乗れるバス：<b>${hm(bus.dep)}発</b> ${esc(bus.fromName)} → ${esc(bus.toName)} ${hm(bus.arr)}着</span>` +
+    (conn.how === "arr" ? `<br>富山駅 ${hm(conn.arr)} 着 → 乗り換え${grp.margin}分 → 待ち ${bus.dep - conn.arr - grp.margin}分` : "（一覧で選んだバス。もう一度タップで解除）") +
+    (fromToyama ? "" : `<br><span style="color:var(--accent)">乗るバス停が富山駅ではないため、時刻は目安です</span>`);
   const gmap = "https://www.google.com/maps/dir/?" + new URLSearchParams({
     api: "1", origin: `${st}駅`, destination: `${bus.toName} 富山県`, travelmode: "transit",
   });
-  const fromToyama = /富山駅/.test(bus.fromName);
-  note.innerHTML =
-    `乗り継ぐバス：<b>${hm(bus.dep)}発 ${esc(bus.fromName)} → ${esc(bus.toName)}</b>${state.selDep == null ? "（次のバス。一覧をタップすると変えられます）" : ""}<br>` +
-    `富山駅に <b>${hh}:${mm}</b> までに着く電車を探します（乗り換えに${grp.margin}分みています）` +
-    (grp.yahoo && grp.yahoo.shin === "1" ? `<br>※ この時刻までに着く新幹線がないと、在来線だけの経路が出ます。そのときは一覧で遅いバスを選んでください` : "") +
-    (fromToyama ? "" : `<br><span style="color:var(--accent)">乗るバス停が富山駅ではないため、時刻は目安です</span>`);
   btns.innerHTML =
-    `<a href="${yahoo}" target="_blank" rel="noopener">${esc(st)}駅 → 富山駅 ${hh}:${mm}着までの電車（Yahoo!乗換案内）</a>` +
+    (conn.how === "tap" ? `<a href="${yahooUrl(st, grp, state.date, arrBy, "4")}" target="_blank" rel="noopener">このバスに間に合う電車（富山駅 ${hm(arrBy)} 着まで）</a>` : "") +
     `<a href="${gmap}" target="_blank" rel="noopener">${esc(st)}駅 → ${esc(bus.toName)} の経路（Googleマップ）</a>`;
 }
 
@@ -420,10 +476,10 @@ function bind() {
     render();
   });
   $("dToday").addEventListener("click", () => { state.date = today(); render(); });
-  $("dTomorrow").addEventListener("click", () => { state.date = new Date(today().getTime() + 86400000); render(); });
+  $("dTomorrow").addEventListener("click", () => { state.date = new Date(today().getTime() + 86400000); toLater(); render(); });
   $("date").addEventListener("change", e => {
     const [y, m, d] = e.target.value.split("-").map(Number);
-    if (y) { state.date = new Date(y, m - 1, d); render(); }
+    if (y) { state.date = new Date(y, m - 1, d); if (ymd(state.date) !== ymd(today())) toLater(); render(); }
   });
   $("showPast").addEventListener("change", render);
 
@@ -432,7 +488,16 @@ function bind() {
     `<optgroup label="${esc(g.group)}">${g.list.map(s =>
       `<option value="${esc(stationKey(g.group, s))}">${esc(s)}</option>`).join("")}</optgroup>`).join("");
   $("station").value = store.get("station", "");
-  $("station").addEventListener("change", () => { store.set("station", $("station").value); render(); });
+  $("station").addEventListener("change", () => { store.set("station", $("station").value); $("trainArr").value = ""; render(); });
+  state.connMode = "now";
+  $("cmNow").addEventListener("click", () => { state.connMode = "now"; state.date = today(); $("trainArr").value = ""; state.selDep = null; render(); });
+  $("cmLater").addEventListener("click", () => {
+    state.connMode = "later";
+    if (!$("connTime").value) { const n = new Date(); $("connTime").value = `${pad((n.getHours() + 1) % 24)}:00`; }
+    render();
+  });
+  $("connTime").addEventListener("input", render);
+  $("trainArr").addEventListener("input", () => { state.selDep = null; render(); });
   // 一覧のバスをタップすると、そのバスに乗り継ぐ電車を調べる対象にする
   $("list").addEventListener("click", e => {
     const li = e.target.closest("li[data-dep]");
@@ -448,7 +513,13 @@ function bind() {
     if (ymd(today()) !== lastDay) { lastDay = ymd(today()); state.date = today(); }
     render();
   }, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { state.date = today(); render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (state.connMode === "now") state.date = today(); render(); } });
+}
+
+function toLater() {
+  if (state.connMode === "later") return;
+  state.connMode = "later";
+  if (!$("connTime").value) $("connTime").value = "08:00";
 }
 
 function alertMsg(t) { $("delWrap").innerHTML = `<span style="color:var(--accent)">${esc(t)}</span>`; }
