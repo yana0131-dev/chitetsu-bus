@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="地鉄バス">
+<meta name="theme-color" content="#0b5f3a">
+<title>地鉄バス時刻表</title>
+<style>
+  :root {
+    --green: #0b5f3a; --green-2: #e6f2ec; --ink: #1d2320; --sub: #66716b;
+    --line: #dde3df; --bg: #f5f7f6; --card: #fff; --accent: #d9480f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    background: var(--green); color: #fff;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px 12px;
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .05em; }
+  header .meta { font-size: 11px; opacity: .8; margin-top: 2px; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px 12px 40px; }
+
+  .favs { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .favs::-webkit-scrollbar { display: none; }
+  .fav {
+    flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; white-space: nowrap;
+  }
+  .fav.on { background: var(--green); border-color: var(--green); color: #fff; }
+  .fav.add { color: var(--green); border-style: dashed; }
+
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .od { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .od .fields { display: grid; gap: 8px; }
+  label.f { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 13px; color: var(--sub); }
+  input[type=text], input[type=date] {
+    width: 100%; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  .swap {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line);
+    background: var(--green-2); color: var(--green); font-size: 20px; cursor: pointer;
+  }
+  .hit { font-size: 11px; color: var(--sub); margin: 2px 0 0 54px; min-height: 14px; }
+  .hit.ng { color: var(--accent); }
+  details { margin-top: 8px; font-size: 13px; color: var(--sub); }
+  details summary { cursor: pointer; }
+  details label.f { margin-top: 8px; }
+
+  .dates { display: flex; gap: 6px; margin-top: 10px; align-items: center; }
+  .dates button {
+    border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px;
+    font-size: 14px; cursor: pointer; color: var(--ink);
+  }
+  .dates button.on { background: var(--green-2); border-color: var(--green); color: var(--green); font-weight: 600; }
+  .dates input { flex: 1; min-width: 0; }
+
+  .next {
+    margin: 12px 0; background: var(--green); color: #fff; border-radius: 14px; padding: 14px 16px;
+  }
+  .next .lbl { font-size: 12px; opacity: .85; }
+  .next .big { font-size: 34px; font-weight: 700; line-height: 1.15; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .next .big small { font-size: 16px; font-weight: 500; }
+  .next .sub { font-size: 13px; opacity: .9; }
+  .next.none { background: #8a948f; }
+
+  .listhead { display: flex; justify-content: space-between; align-items: center; margin: 14px 2px 6px; font-size: 13px; color: var(--sub); }
+  .listhead label { display: flex; gap: 4px; align-items: center; cursor: pointer; }
+  ul.list { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  ul.list li { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); align-items: center; }
+  ul.list li:first-child { border-top: 0; }
+  ul.list li.past { opacity: .4; }
+  ul.list li.nextrow { background: #fff4e6; }
+  .dep { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .info { font-size: 12px; color: var(--sub); line-height: 1.45; min-width: 0; }
+  .info b { color: var(--ink); font-weight: 600; font-size: 13px; }
+  .arr { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .arr span { display: block; font-size: 11px; color: var(--sub); }
+  .empty { padding: 24px; text-align: center; color: var(--sub); font-size: 14px; }
+  .msg { padding: 16px; color: var(--accent); font-size: 14px; }
+  .del { font-size: 12px; color: var(--sub); text-align: right; margin-top: 6px; }
+  .del button { border: 0; background: none; color: var(--accent); font-size: 12px; cursor: pointer; text-decoration: underline; }
+  .conn { margin-top: 12px; }
+  .connhead { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: var(--green); }
+  select { width: 100%; font-size: 16px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  .connnote { font-size: 12px; color: var(--sub); margin: 8px 0 0; line-height: 1.6; }
+  .connbtns { display: grid; gap: 8px; margin-top: 8px; }
+  .connbtns a {
+    display: block; text-align: center; text-decoration: none; padding: 11px 10px; border-radius: 10px;
+    background: var(--green-2); color: var(--green); font-weight: 600; font-size: 14px; border: 1px solid #b9d9c8;
+  }
+  ul.list li.sel { outline: 2px solid var(--green); outline-offset: -2px; }
+  ul.list li[data-i] { cursor: pointer; }
+  footer { font-size: 11px; color: var(--sub); text-align: center; margin-top: 20px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>地鉄バス時刻表</h1>
+  <div class="meta" id="meta">データを読み込み中…</div>
+</header>
+<main>
+  <div class="favs" id="favs"></div>
+
+  <div class="panel">
+    <div class="od">
+      <div class="fields">
+        <div>
+          <label class="f">乗る<input type="text" id="from" list="stoplist" placeholder="例：富山駅前" autocomplete="off"></label>
+          <div class="hit" id="fromHit"></div>
+        </div>
+        <div>
+          <label class="f">降りる<input type="text" id="to" list="stoplist" placeholder="例：八尾（｜で複数指定）" autocomplete="off"></label>
+          <div class="hit" id="toHit"></div>
+        </div>
+      </div>
+      <button class="swap" id="swap" title="乗る・降りるを入れ替え">⇅</button>
+    </div>
+    <details id="more">
+      <summary>路線名で絞り込む</summary>
+      <label class="f">路線<input type="text" id="route" placeholder="例：八尾（空欄ならすべて）" autocomplete="off"></label>
+    </details>
+    <div class="dates">
+      <button id="dToday">今日</button>
+      <button id="dTomorrow">明日</button>
+      <input type="date" id="date">
+    </div>
+  </div>
+  <datalist id="stoplist"></datalist>
+
+  <div class="next none" id="next"></div>
+
+  <div class="panel conn">
+    <div class="connhead">🚃 電車からの乗り継ぎ</div>
+    <label class="f">出発駅
+      <select id="station"></select>
+    </label>
+    <div class="connnote" id="connNote"></div>
+    <div class="connbtns" id="connBtns"></div>
+  </div>
+
+  <div class="listhead">
+    <span id="count"></span>
+    <label><input type="checkbox" id="showPast"> 過ぎた便も表示</label>
+  </div>
+  <ul class="list" id="list"></ul>
+  <div class="del" id="delWrap"></div>
+
+  <footer>
+    時刻表データ：富山地方鉄道株式会社（GTFS オープンデータ）<br>
+    遅れや運休は反映していません。最新の情報は富山地方鉄道の案内をご確認ください。
+  </footer>
+</main>
+
+<script>
+// ---- よく使うルート（最初から入っているもの）----
+// from / to は停留所名。完全一致がなければ部分一致で探します。「|」で区切ると複数指定。
+// route を入れると、その文字を含む路線だけに絞ります。
+const PRESETS = [
+  { label: "八尾線 富山駅→八尾", from: "富山駅前", to: "八尾", route: "八尾" },
+  { label: "八尾線 八尾→富山駅", from: "八尾", to: "富山駅前", route: "八尾" },
+  { label: "新布瀬→富山駅", from: "新布瀬", to: "富山駅前", route: "" },
+  { label: "富山駅→西野番・大場", from: "富山駅前", to: "西野番|大場", route: "" },
+];
+
+// ---- 電車からの乗り継ぎ：出発駅の一覧 ----
+// margin は富山駅で電車を降りてからバス乗り場までにみておく時間（分）
+const STATIONS = [
+  { group: "あいの風とやま鉄道（金沢方面から）", margin: 7,
+    list: ["金沢", "東金沢", "森本", "津幡", "倶利伽羅", "石動", "福岡", "西高岡", "高岡やぶなみ", "高岡", "越中大門", "小杉", "呉羽"] },
+  { group: "あいの風とやま鉄道（泊方面から）", margin: 7,
+    list: ["泊", "入善", "西入善", "生地", "黒部", "魚津", "東滑川", "滑川", "水橋", "東富山", "新富山口"] },
+  { group: "北陸新幹線", margin: 10,
+    list: ["福井", "金沢", "新高岡", "東京", "上野", "大宮", "長野"] },
+];
+const stationKey = (g, s) => `${g}|${s}`;
+
+const $ = id => document.getElementById(id);
+let DATA = null;
+let state = { from: "", to: "", route: "", date: null, favKey: null };
+let userFavs = [];
+
+// localStorage は使えない環境もあるので必ず try で囲む
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const fmtFeedDate = s => s && s.length === 8 ? `${s.slice(0, 4)}/${+s.slice(4, 6)}/${+s.slice(6)}` : "";
+const norm = s => (s || "").replace(/[\s　]/g, "").normalize("NFKC");
+const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+
+// 停留所名の検索：完全一致 → 部分一致 → 末尾の「前」「駅」を外して部分一致
+function matchStops(q) {
+  const out = new Set();
+  for (const part of norm(q).split(/[|｜]/).filter(Boolean)) {
+    const names = DATA.stopsNorm;
+    let hits = [];
+    names.forEach((n, i) => { if (n === part) hits.push(i); });
+    if (!hits.length) names.forEach((n, i) => { if (n.includes(part)) hits.push(i); });
+    if (!hits.length) {
+      const short = part.replace(/(駅前|前|駅)$/, "");
+      if (short && short !== part) names.forEach((n, i) => { if (n.includes(short)) hits.push(i); });
+    }
+    hits.forEach(i => out.add(i));
+  }
+  return out;
+}
+
+function serviceRuns(sid, d) {
+  const sv = DATA.services[sid];
+  if (!sv) return false;
+  const key = ymd(d);
+  if (sv.remove.includes(key)) return false;
+  if (sv.add.includes(key)) return true;
+  if (sv.start && key < sv.start) return false;
+  if (sv.end && key > sv.end) return false;
+  return sv.days[(d.getDay() + 6) % 7] === 1; // GTFS は月曜始まり
+}
+
+function search() {
+  const fromSet = matchStops(state.from), toSet = matchStops(state.to);
+  const rq = norm(state.route);
+  const res = [];
+  if (!fromSet.size || !toSet.size) return { res, fromSet, toSet };
+  const runCache = {};
+  for (const [r, h, sid, st] of DATA.trips) {
+    if (!(sid in runCache)) runCache[sid] = serviceRuns(sid, state.date);
+    if (!runCache[sid]) continue;
+    if (rq) {
+      const [sn, ln] = DATA.routes[r];
+      if (!norm(sn + ln).includes(rq)) continue;
+    }
+    // 乗る停留所（最後に通る該当のりば）→ その後の最初の降りる停留所
+    for (let i = 0; i < st.length; i += 2) {
+      if (!fromSet.has(st[i])) continue;
+      let j = -1;
+      for (let k = i + 2; k < st.length; k += 2) {
+        if (fromSet.has(st[k])) break;           // 同じ名前の停留所をもう一度通るなら、そちらから乗る
+        if (toSet.has(st[k])) { j = k; break; }
+      }
+      if (j < 0) continue;
+      res.push({ dep: st[i + 1], arr: st[j + 1], fromName: DATA.stops[st[i]], toName: DATA.stops[st[j]],
+                 route: DATA.routes[r], head: DATA.heads[h] });
+      break;
+    }
+  }
+  res.sort((a, b) => a.dep - b.dep || a.arr - b.arr);
+  return { res, fromSet, toSet };
+}
+
+function hitText(el, set, q) {
+  if (!q) { el.textContent = ""; el.className = "hit"; return; }
+  if (!set.size) { el.textContent = "見つかりません。停留所名を確認してください"; el.className = "hit ng"; return; }
+  const names = [...set].map(i => DATA.stops[i]);
+  el.textContent = "該当：" + (names.length > 6 ? names.slice(0, 6).join("、") + ` ほか${names.length - 6}件` : names.join("、"));
+  el.className = "hit";
+}
+
+function render() {
+  if (!DATA) return;
+  const { res, fromSet, toSet } = search();
+  hitText($("fromHit"), fromSet, state.from);
+  hitText($("toHit"), toSet, state.to);
+
+  const isToday = ymd(state.date) === ymd(today());
+  const isTomorrow = ymd(state.date) === ymd(new Date(today().getTime() + 86400000));
+  $("dToday").classList.toggle("on", isToday);
+  $("dTomorrow").classList.toggle("on", isTomorrow);
+  $("date").value = isoDate(state.date);
+
+  const now = new Date();
+  const nowMin = isToday ? now.getHours() * 60 + now.getMinutes() : -1;
+  const nextIdx = res.findIndex(x => x.dep >= nowMin);
+
+  // 次のバス
+  const nx = $("next");
+  if (!state.from || !state.to) {
+    nx.className = "next none";
+    nx.innerHTML = `<div class="lbl">乗る停留所と降りる停留所を入れてください</div>`;
+  } else if (nextIdx < 0) {
+    nx.className = "next none";
+    nx.innerHTML = `<div class="lbl">${isToday ? "今日" : "この日"}の便</div><div class="big">${res.length ? "本日の運行は終了" : "便がありません"}</div>`;
+  } else {
+    const x = res[nextIdx];
+    const wait = isToday ? x.dep - nowMin : null;
+    nx.className = "next";
+    nx.innerHTML = `
+      <div class="lbl">${isToday ? "次のバス" : "この日の始発"}</div>
+      <div class="big">${wait !== null ? `あと${wait}<small>分</small>　` : ""}${hm(x.dep)}<small>発</small></div>
+      <div class="sub">${esc(x.fromName)} → ${esc(x.toName)} ${hm(x.arr)}着（${x.arr - x.dep}分）<br>${esc(routeLabel(x.route))}　${esc(x.head)}行</div>`;
+  }
+
+  // 一覧
+  const showPast = $("showPast").checked;
+  const ul = $("list");
+  const rows = res.map((x, i) => ({ x, i })).filter(({ x }) => showPast || !isToday || x.dep >= nowMin);
+  $("count").textContent = res.length ? `${res.length}便${isToday && !showPast && nextIdx > 0 ? `（残り${res.length - nextIdx}便）` : ""}` : "";
+  if (state.selDep != null && !res.some(x => x.dep === state.selDep)) state.selDep = null;
+  ul.innerHTML = rows.length ? rows.map(({ x, i }) => `
+    <li data-i="${i}" data-dep="${x.dep}" class="${isToday && x.dep < nowMin ? "past" : ""} ${i === nextIdx ? "nextrow" : ""} ${x.dep === state.selDep ? "sel" : ""}">
+      <div class="dep">${hm(x.dep)}</div>
+      <div class="info"><b>${esc(x.head)}行</b><br>${esc(routeLabel(x.route))}<br>${esc(x.fromName)} → ${esc(x.toName)}</div>
+      <div class="arr">${hm(x.arr)}<span>着・${x.arr - x.dep}分</span></div>
+    </li>`).join("") : `<li class="empty" style="display:block">${state.from && state.to ? "該当する便がありません" : "ルートを選んでください"}</li>`;
+
+  renderConn(res, nextIdx);
+  renderFavs();
+  store.set("last", { from: state.from, to: state.to, route: state.route, favKey: state.favKey });
+}
+
+// 乗り継ぎ：選んだバス（未選択なら次のバス）に間に合う電車を乗換案内で探すリンクを作る
+function renderConn(res, nextIdx) {
+  const sel = $("station").value;
+  const [g, st] = sel ? sel.split("|") : [null, null];
+  const grp = STATIONS.find(x => x.group === g);
+  const bus = res.find(x => x.dep === state.selDep) || res[nextIdx >= 0 ? nextIdx : 0];
+  const note = $("connNote"), btns = $("connBtns");
+  if (!grp || !st) { note.textContent = "出発駅を選ぶと、富山駅でバスに乗り継げる電車を調べられます。"; btns.innerHTML = ""; return; }
+  if (!bus) { note.textContent = "乗り継ぐバスがありません。ルートや日付を確認してください。"; btns.innerHTML = ""; return; }
+
+  const arrBy = bus.dep - grp.margin;                 // 富山駅にこの時刻までに着けばよい
+  const d = state.date;
+  const hh = pad(Math.floor(arrBy / 60) % 24), mm = pad(arrBy % 60);
+  const yahoo = "https://transit.yahoo.co.jp/search/result?" + new URLSearchParams({
+    from: st, to: "富山", y: d.getFullYear(), m: pad(d.getMonth() + 1), d: pad(d.getDate()),
+    hh, m1: mm[0], m2: mm[1], type: "4",            // type=4: 到着時刻で検索
+  });
+  const gmap = "https://www.google.com/maps/dir/?" + new URLSearchParams({
+    api: "1", origin: `${st}駅`, destination: `${bus.toName} 富山県`, travelmode: "transit",
+  });
+  const fromToyama = /富山駅/.test(bus.fromName);
+  note.innerHTML =
+    `乗り継ぐバス：<b>${hm(bus.dep)}発 ${esc(bus.fromName)} → ${esc(bus.toName)}</b>${state.selDep == null ? "（次のバス。一覧をタップすると変えられます）" : ""}<br>` +
+    `富山駅に <b>${hh}:${mm}</b> までに着く電車を探します（乗り換えに${grp.margin}分みています）` +
+    (fromToyama ? "" : `<br><span style="color:var(--accent)">乗るバス停が富山駅ではないため、時刻は目安です</span>`);
+  btns.innerHTML =
+    `<a href="${yahoo}" target="_blank" rel="noopener">${esc(st)}駅 → 富山駅 ${hh}:${mm}着までの電車（Yahoo!乗換案内）</a>` +
+    `<a href="${gmap}" target="_blank" rel="noopener">${esc(st)}駅 → ${esc(bus.toName)} の経路（Googleマップ）</a>`;
+}
+
+const routeLabel = r => [r[0], r[1]].filter(Boolean).join(" ");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function allFavs() {
+  return [...PRESETS.map((p, i) => ({ ...p, key: "p" + i })), ...userFavs.map((p, i) => ({ ...p, key: "u" + i, user: true }))];
+}
+
+function renderFavs() {
+  const favs = allFavs();
+  $("favs").innerHTML = favs.map(f =>
+    `<button class="fav ${f.key === state.favKey ? "on" : ""}" data-key="${f.key}">${esc(f.label)}</button>`).join("")
+    + `<button class="fav add" id="addFav">＋ 今のルートを登録</button>`;
+  const cur = favs.find(f => f.key === state.favKey && f.user);
+  $("delWrap").innerHTML = cur ? `<button id="delFav">「${esc(cur.label)}」を登録から外す</button>` : "";
+}
+
+function applyFav(f) {
+  state.from = f.from; state.to = f.to; state.route = f.route || ""; state.favKey = f.key;
+  $("from").value = f.from; $("to").value = f.to; $("route").value = state.route;
+  $("more").open = !!state.route;
+  render();
+}
+
+function bind() {
+  $("favs").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "addFav") {
+      if (!state.from || !state.to) { alertMsg("乗る・降りる停留所を入れてから登録してください"); return; }
+      const label = prompt("ボタンの名前", `${state.from}→${state.to}`);
+      if (!label) return;
+      userFavs.push({ label, from: state.from, to: state.to, route: state.route });
+      store.set("favs", userFavs);
+      state.favKey = "u" + (userFavs.length - 1);
+      render();
+      return;
+    }
+    const f = allFavs().find(x => x.key === b.dataset.key);
+    if (f) applyFav(f);
+  });
+  $("delWrap").addEventListener("click", e => {
+    if (e.target.id !== "delFav") return;
+    const i = +state.favKey.slice(1);
+    userFavs.splice(i, 1);
+    store.set("favs", userFavs);
+    state.favKey = null;
+    render();
+  });
+  const onInput = () => {
+    state.from = $("from").value.trim(); state.to = $("to").value.trim(); state.route = $("route").value.trim();
+    state.favKey = null; render();
+  };
+  ["from", "to", "route"].forEach(id => $(id).addEventListener("input", onInput));
+  $("swap").addEventListener("click", () => {
+    [state.from, state.to] = [state.to, state.from];
+    $("from").value = state.from; $("to").value = state.to;
+    // 入れ替えた結果がプリセットと同じなら、そのボタンを点灯
+    const f = allFavs().find(x => x.from === state.from && x.to === state.to && (x.route || "") === state.route);
+    state.favKey = f ? f.key : null;
+    render();
+  });
+  $("dToday").addEventListener("click", () => { state.date = today(); render(); });
+  $("dTomorrow").addEventListener("click", () => { state.date = new Date(today().getTime() + 86400000); render(); });
+  $("date").addEventListener("change", e => {
+    const [y, m, d] = e.target.value.split("-").map(Number);
+    if (y) { state.date = new Date(y, m - 1, d); render(); }
+  });
+  $("showPast").addEventListener("change", render);
+
+  // 乗り継ぎ：出発駅の選択肢
+  $("station").innerHTML = `<option value="">（選んでください）</option>` + STATIONS.map(g =>
+    `<optgroup label="${esc(g.group)}">${g.list.map(s =>
+      `<option value="${esc(stationKey(g.group, s))}">${esc(s)}</option>`).join("")}</optgroup>`).join("");
+  $("station").value = store.get("station", "");
+  $("station").addEventListener("change", () => { store.set("station", $("station").value); render(); });
+  // 一覧のバスをタップすると、そのバスに乗り継ぐ電車を調べる対象にする
+  $("list").addEventListener("click", e => {
+    const li = e.target.closest("li[data-dep]");
+    if (!li) return;
+    const dep = +li.dataset.dep;
+    state.selDep = state.selDep === dep ? null : dep;
+    render();
+    if (state.selDep != null) document.querySelector(".conn").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  // 開きっぱなしでも「あと何分」が進むように30秒ごとに更新。日付をまたいだら今日に戻す
+  let lastDay = ymd(today());
+  setInterval(() => {
+    if (ymd(today()) !== lastDay) { lastDay = ymd(today()); state.date = today(); }
+    render();
+  }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { state.date = today(); render(); } });
+}
+
+function alertMsg(t) { $("delWrap").innerHTML = `<span style="color:var(--accent)">${esc(t)}</span>`; }
+
+async function init() {
+  bind();
+  state.date = today();
+  userFavs = store.get("favs", []);
+  try {
+    const r = await fetch("data/timetable.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error(r.status);
+    DATA = await r.json();
+  } catch (e) {
+    $("meta").textContent = "";
+    $("list").outerHTML = `<div class="msg">時刻表データを読み込めませんでした（data/timetable.json）。GitHub Actions の「時刻表データ更新」を一度実行してください。</div>`;
+    return;
+  }
+  DATA.stopsNorm = DATA.stops.map(norm);
+  $("stoplist").innerHTML = DATA.stops.map(s => `<option value="${esc(s)}">`).join("");
+  const period = DATA.feed_start ? `${fmtFeedDate(DATA.feed_start)}〜${fmtFeedDate(DATA.feed_end)}` : "";
+  $("meta").textContent = `データ ${period}${period ? "・" : ""}${DATA.generated} 更新`;
+
+  const last = store.get("last", null);
+  const favs = allFavs();
+  const f = last && favs.find(x => x.key === last.favKey);
+  if (f) applyFav(f);
+  else if (last && last.from) { state.from = last.from; state.to = last.to; state.route = last.route || "";
+    $("from").value = state.from; $("to").value = state.to; $("route").value = state.route; render(); }
+  else applyFav(favs[0]);
+}
+init();
+</script>
+</body>
+</html>
